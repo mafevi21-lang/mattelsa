@@ -1,0 +1,82 @@
+name: CI/CD Mattelsa
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 12 * * 1"   # cada lunes 12:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Pruebas automatizadas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Verificar sintaxis
+        run: python -m compileall -q src tests
+
+      - name: Ejecutar pruebas
+        run: pytest -q
+
+  despliegue:
+    name: Scraping y despliegue en GitHub Pages
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar scraping (respeta robots.txt y pausa entre páginas)
+        run: python -m mattelsa --paginas 5 --pausa 3 --salida site
+
+      - name: Guardar CSV como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: ropa-mujer-mattelsa
+          path: site/ropa_mujer_mattelsa.csv
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Desplegar
+        id: despliegue
+        uses: actions/deploy-pages@v4
