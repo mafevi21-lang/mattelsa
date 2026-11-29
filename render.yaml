@@ -1,0 +1,17 @@
+# Blueprint para ejecutar el scraper de Mattelsa como Cron Job en Render.
+# En Render: New > Blueprint > conectar el repositorio (rama main).
+#
+# El job corre cada lunes 12:00 UTC (igual que el cron de GitHub Actions)
+# y ejecuta: python -m mattelsa --paginas 5 --pausa 3 --salida site
+
+services:
+  - type: cron
+    name: mattelsa-scraper
+    runtime: python
+    plan: starter
+    schedule: "0 12 * * 1"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m mattelsa --paginas 5 --pausa 3 --salida site
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
